@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlin.random.Random
 
+// Исходные модели данных из условия
 data class Cart(
     val products: List<Product>
 )
@@ -42,17 +43,21 @@ class MainActivity : ComponentActivity() {
     fun ShoppingCartScreen() {
         val context = LocalContext.current
 
-        var products by remember {
+        // Храним состояние всей корзины
+        var cart by remember {
             mutableStateOf(
-                listOf(
-                    Product(0, "Товар #1", 100),
-                    Product(1, "Товар #2", 150),
-                    Product(2, "Товар #3", 56)
+                Cart(
+                    listOf(
+                        Product(0, "Товар #1", 100),
+                        Product(1, "Товар #2", 150),
+                        Product(2, "Товар #3", 56)
+                    )
                 )
             )
         }
 
-        // Вычисляемые состояния (всегда актуальны, без ручного += или ++)
+        // Вычисляемые состояния на основе текущего списка продуктов в корзине
+        val products = cart.products
         val totalSum = products.sumOf { it.price }
         val productSize = products.size
 
@@ -66,24 +71,21 @@ class MainActivity : ComponentActivity() {
 
             AddProductSection(
                 onAdd = {
-                    // Сохраняем старую сумму ДО добавления товара
-                    val oldSum = products.sumOf { it.price }
+                    val oldSum = totalSum
 
-                    // Создаем новый список с добавленным товаром
-                    val newProducts = products + Product(
-                        id = products.size,
-                        name = "Товар #${products.size + 1}",
+                    // Создаём новый продукт
+                    val newProduct = Product(
+                        id = productSize,
+                        name = "Товар #${productSize + 1}",
                         price = Random.nextInt(0, 100)
                     )
 
-                    // Вычисляем новую сумму ПОСЛЕ добавления
-                    val newSum = newProducts.sumOf { it.price }
+                    // Обновляем корзину, создавая новый экземпляр Cart с обновлённым списком
+                    cart = cart.copy(products = products + newProduct)
 
-                    // Обновляем состояние
-                    products = newProducts
+                    val newSum = oldSum + newProduct.price
 
-                    // Показываем Toast ТОЛЬКО если мы ПЕРЕСЕКЛИ порог 500
-                    // (было <= 500, стало > 500)
+                    // Показываем Toast ТОЛЬКО при пересечении порога 500
                     if (oldSum <= 500 && newSum > 500) {
                         Toast.makeText(context, "Доставка бесплатная!", Toast.LENGTH_SHORT).show()
                     }
@@ -93,7 +95,8 @@ class MainActivity : ComponentActivity() {
             RemoveProductSection(
                 onRemove = {
                     if (products.isNotEmpty()) {
-                        products = products.dropLast(1)
+                        // Удаляем последний элемент и обновляем корзину
+                        cart = cart.copy(products = products.dropLast(1))
                     }
                 },
                 isVisible = productSize > 0
@@ -102,19 +105,14 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    fun AddProductSection(
-        onAdd: () -> Unit
-    ) {
+    fun AddProductSection(onAdd: () -> Unit) {
         Button(onClick = onAdd) {
             Text(text = "Добавить товар")
         }
     }
 
     @Composable
-    fun RemoveProductSection(
-        onRemove: () -> Unit,
-        isVisible: Boolean
-    ) {
+    fun RemoveProductSection(onRemove: () -> Unit, isVisible: Boolean) {
         if (isVisible) {
             Button(onClick = onRemove) {
                 Text(text = "Удалить товар")
